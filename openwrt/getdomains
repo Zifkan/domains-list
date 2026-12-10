@@ -1,0 +1,48 @@
+#!/bin/sh /etc/rc.common
+START=99
+
+start() (
+    url='https://raw.githubusercontent.com/Zifkan/domains-list/refs/heads/main/lists/_all_in_one.lst'
+    target='/tmp/dnsmasq.d/domains.lst'
+    pending=/tmp/getdomains-restart-pending
+    log() { logger -t getdomains "$*"; }
+    fail() { log "ERROR: $*"; echo "$*" >&2; exit 1; }
+
+    mkdir -p /tmp/dnsmasq.d || fail "cannot create dnsmasq directory"
+    work="$(mktemp -d /tmp/getdomains.XXXXXX)" || fail "cannot create temporary directory"
+    trap 'rm -rf "$work"' EXIT
+    trap 'exit 1' HUP INT TERM
+    candidate="$work/domains.lst"
+
+    log "update started"
+    attempt=1
+    while ! curl -fsSL --connect-timeout 5 --max-time 30 -o "$candidate" "$url"; do
+        log "download failed (attempt $attempt/5)"
+        [ "$attempt" -lt 5 ] || fail "download failed; current list preserved"
+        attempt=$((attempt + 1))
+        sleep 5
+    done
+
+    [ -s "$candidate" ] || fail "empty list; current list preserved"
+    awk '!/^nftset=\/[^\/[:space:]]+\/4#inet#fw4#vpn_domains$/ { exit 1 }' "$candidate" ||
+        fail "unexpected list format; current list preserved"
+    dnsmasq --test --conf-file="$candidate" > "$work/check.log" 2>&1 ||
+        fail "dnsmasq rejected list: $(cat "$work/check.log")"
+
+    lines="$(awk 'END { print NR }' "$candidate")" || fail "cannot count lines"
+    new_sum="$(sha256sum < "$candidate")" || fail "cannot hash download"
+    if [ -f "$target" ]; then
+        old_sum="$(sha256sum < "$target")" || fail "cannot hash current list"
+        if [ "$new_sum" = "$old_sum" ] && [ ! -e "$pending" ]; then
+            log "unchanged: $lines lines; no restart"
+            exit 0
+        fi
+    fi
+
+    touch "$pending" || fail "cannot record pending restart"
+    chmod 644 "$candidate" && mv -f "$candidate" "$target" || fail "cannot install list"
+    log "installed: $lines lines; restarting dnsmasq"
+    /etc/init.d/dnsmasq restart || fail "dnsmasq restart failed after installation"
+    rm -f "$pending" || fail "cannot clear pending restart"
+    log "dnsmasq restart completed"
+)
