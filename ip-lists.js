@@ -5,7 +5,10 @@ const metaUrl = 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing
 const discordVoiceUrl = 'https://raw.githubusercontent.com/RixyPow/netzapret/master/config/lists/discord-voice-net.txt';
 const defaults = {
     telegram: ['https://core.telegram.org/resources/cidr.txt'],
-    discord: ['https://raw.githubusercontent.com/sdnv0x4d/ip-lists/master/discord/discord_cidr.txt']
+    discord: [
+        'https://raw.githubusercontent.com/sdnv0x4d/ip-lists/master/discord/discord_cidr.txt',
+        discordVoiceUrl
+    ]
 };
 
 export function parsePrefix(value) {
@@ -53,7 +56,10 @@ export async function generateIpLists(services, config, fetchText = fetchUrlStri
         }
         const urls = [...(defaults[service] || []), ...(extra[service] || [])];
         for (const source of urls) {
-            const entries = parseText(await fetchText(source));
+            let entries = parseText(await fetchText(source));
+            if (source === discordVoiceUrl) {
+                entries = entries.filter(ip => ip.version === 4 && Number(ip.value.split('/')[1]) >= 16);
+            }
             if (!entries.length) throw new Error(`Empty IP source: ${source}`);
             add(entries);
         }
@@ -66,18 +72,7 @@ export async function generateIpLists(services, config, fetchText = fetchUrlStri
             add(entries);
         }
     }
-    // Shared networks belong only in the UDP rule on OpenWrt.
-    let voice = '# disabled\n';
-    if (services.includes('discord')) {
-        const entries = parseText(await fetchText(discordVoiceUrl));
-        const networks = new Set(entries
-            .filter(ip => ip.version === 4 && Number(ip.value.split('/')[1]) >= 16)
-            .map(ip => ip.value));
-        if (!networks.size) throw new Error('No usable Discord voice IPs in NetZapret');
-        voice = [...networks].sort().join('\n') + '\n';
-    }
     return {
-        'discord_voice_ipv4.lst': voice,
         '_all_in_one_ipv4.lst': [...ipv4].sort().join('\n') + (ipv4.size ? '\n' : ''),
         '_all_in_one_ipv6.lst': [...ipv6].sort().join('\n') + (ipv6.size ? '\n' : '')
     };
