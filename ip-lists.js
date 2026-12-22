@@ -2,13 +2,9 @@ import {isIP} from 'node:net';
 import {fetchUrlStringWithRetry} from './urls.js';
 
 const metaUrl = 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/';
-const discordVoiceUrl = 'https://raw.githubusercontent.com/RixyPow/netzapret/master/config/lists/discord-voice-net.txt';
 const defaults = {
     telegram: ['https://core.telegram.org/resources/cidr.txt'],
-    discord: [
-        'https://raw.githubusercontent.com/sdnv0x4d/ip-lists/master/discord/discord_cidr.txt',
-        discordVoiceUrl
-    ]
+    discord: ['https://raw.githubusercontent.com/sdnv0x4d/ip-lists/master/discord/discord_cidr.txt']
 };
 
 export function parsePrefix(value) {
@@ -36,17 +32,12 @@ export async function generateIpLists(services, config, fetchText = fetchUrlStri
     if (!Array.isArray(services) || services.some(service => typeof service !== 'string')) throw new Error('ipServices must be an array of service names');
     services = [...new Set(services)];
     const ipv4 = new Set(), ipv6 = new Set();
-    const add = entries => {
-        for (const item of entries) {
-            if (item.value.endsWith('/0')) throw new Error('Default route in IP list');
-            (item.version === 4 ? ipv4 : ipv6).add(item.value);
-        }
-    };
+    const add = entries => { for (const item of entries) (item.version === 4 ? ipv4 : ipv6).add(item.value); };
     const extra = config.additionalIpLists || {};
     for (const service of services) {
         if (!/^[a-z0-9][a-z0-9_@.!-]*$/i.test(service)) throw new Error(`Invalid service: ${service}`);
         const url = `${metaUrl}${encodeURIComponent(service)}.json`;
-        const json = service === 'discord' ? {} : JSON.parse(await fetchText(url, {noRetryStatusCodes: [404]}));
+        const json = JSON.parse(await fetchText(url, {noRetryStatusCodes: [404]}));
         if (json.rules !== undefined) {
             if (!Array.isArray(json.rules)) throw new Error(`Invalid GeoIP data: ${url}`);
             for (const rule of json.rules) {
@@ -56,10 +47,7 @@ export async function generateIpLists(services, config, fetchText = fetchUrlStri
         }
         const urls = [...(defaults[service] || []), ...(extra[service] || [])];
         for (const source of urls) {
-            let entries = parseText(await fetchText(source));
-            if (source === discordVoiceUrl) {
-                entries = entries.filter(ip => ip.version === 4 && Number(ip.value.split('/')[1]) >= 16);
-            }
+            const entries = parseText(await fetchText(source));
             if (!entries.length) throw new Error(`Empty IP source: ${source}`);
             add(entries);
         }

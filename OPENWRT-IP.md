@@ -1,33 +1,27 @@
 # IP-сети для OpenWrt
 
-Если `getips` уже загружает `_all_in_one_ipv4.lst` из `main`, он получит
-голосовые сети Discord при следующем успешном обновлении общего списка.
-Менять скрипт или расписание не требуется.
+Существующий `getdomains` и `_all_in_one.lst` остаются без изменений. Отдельный
+список `_all_in_one_ipv4.lst` по умолчанию содержит IP-сети Telegram и Discord:
+GeoIP MetaCubeX, официальный список Telegram и общественный список Discord
+`sdnv0x4d/ip-lists`, включая голосовые адреса. Список Discord неофициальный,
+поэтому его полноту и актуальность необходимо проверять. IPv6 также сохраняется
+в `_all_in_one_ipv6.lst`, но в правила OpenWrt ниже не загружается.
 
-По умолчанию включены Telegram (MetaCubeX и официальный список) и Discord
-(`sdnv0x4d/ip-lists` и [NetZapret](https://github.com/RixyPow/netzapret/blob/master/config/lists/discord-voice-net.txt)).
-Оба источника Discord подключены к `discord` в `ipServices`. Из голосового
-списка берутся сети IPv4 с длиной префикса от /16 до /32. Правило действует
-на все порты, поэтому через VPN может идти и трафик других сервисов в этих сетях.
-
-Файл IPv6 `_all_in_one_ipv6.lst` сохраняется отдельно. Скрипт его не загружает.
-Доменный список `_all_in_one.lst` и `getdomains` работают как раньше.
-
-Пример настроек в секрете `CONFIG_CONTENT`. В `additionalIpLists` укажите свои
-источники или оставьте пустой объект `{}`.
+В секрет CONFIG_CONTENT можно добавить настройки (по умолчанию уже включены):
 
 ```json
-{
-  "generateIpFiles": true,
-  "ipServices": ["telegram", "discord"],
-  "additionalIpLists": {}
+"generateIpFiles": true,
+"ipServices": ["telegram", "discord"],
+"additionalIpLists": {
+  "myservice": ["https://example.org/ipv4-and-ipv6-cidrs.txt"]
 }
 ```
 
 Дополнительные источники используют один IP/CIDR на строку и поддерживают
-комментарии `#`. Ошибка загрузки или пустой список NetZapret останавливает
-сборку. Для других сервисов используйте `ipServices` или `additionalIpLists`.
-Чтобы отключить генерацию IP-списков, установите `generateIpFiles` в `false`.
+комментарии `#`. Ошибка источника или некорректный список останавливает сборку.
+Для других сервисов добавьте их в `ipServices` или `additionalIpLists`; IP общей
+инфраструктуры могут направлять через VPN и посторонние сервисы. Установите
+`generateIpFiles: false`, чтобы отключить IP-списки.
 
 ## Установка
 
@@ -50,7 +44,7 @@ chmod +x /etc/init.d/getips
 /etc/init.d/getips start
 ```
 
-При первой установке добавьте отдельную строку в `crontab -e`:
+Добавьте отдельную строку в `crontab -e`:
 
 ```text
 0 */8 * * * /etc/init.d/getips start
@@ -65,7 +59,7 @@ chmod +x /etc/init.d/getips
 сети правило появится только после следующего успешного запуска. `fw4 flush`
 удаляет все nft-таблицы, после него запустите `getips` снова.
 
-Проверка маршрута и счётчика общего правила
+Проверка:
 
 ```sh
 nft list table inet domains_list
