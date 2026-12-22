@@ -2180,3 +2180,4 @@ nftset=/wide-youtube.l.google.com/4#inet#fw4#vpn_domains
 nftset=/ads.youtube.com/4#inet#fw4#vpn_domains
 nftset=/widget.smart-glocal.com/4#inet#fw4#vpn_domains
 nftset=/mobalytics.gg/4#inet#fw4#vpn_domains
+nftset=/store.steampowered.com/4#inet#fw4#vpn_domains
