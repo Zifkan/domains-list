@@ -1,3 +1,2 @@
 widget.smart-glocal.com
 mobalytics.gg
-store.steampowered.com
