@@ -76,6 +76,7 @@ nftset=/tweetdeck.com/4#inet#fw4#vpn_domains
 nftset=/twimg.com/4#inet#fw4#vpn_domains
 nftset=/twitter.com/4#inet#fw4#vpn_domains
 nftset=/x.com/4#inet#fw4#vpn_domains
+nftset=/ads-api.twitter.com/4#inet#fw4#vpn_domains
 nftset=/o30969.ingest.us.sentry.io/4#inet#fw4#vpn_domains
 nftset=/ads-twitter.com/4#inet#fw4#vpn_domains
 nftset=/cms-twdigitalassets.com/4#inet#fw4#vpn_domains
